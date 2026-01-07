@@ -31,9 +31,16 @@ export default {
 
       // API: Get all messages
       if (path === '/api/messages' && request.method === 'GET') {
-        const { results } = await env.DB.prepare(
-          'SELECT id, content, email, created_at FROM messages ORDER BY created_at ASC LIMIT 10'
-        ).all();
+        const { results } = await env.DB.prepare(`
+          SELECT
+            id,
+            content,
+            email,
+            strftime('%Y-%m-%dT%H:%M:%SZ', created_at) AS created_at
+          FROM messages
+          ORDER BY created_at DESC
+          LIMIT 50
+        `).all();
 
         return new Response(JSON.stringify({ messages: results }), {
           headers: {
@@ -92,10 +99,11 @@ export default {
         }
 
         // Insert message
+        const now = new Date().toISOString(); // 零时区
         const result = await env.DB.prepare(
-          'INSERT INTO messages (content, email, created_at) VALUES (?, ?, datetime("now"))'
+          'INSERT INTO messages (content, email, created_at) VALUES (?, ?, ?)'
         )
-          .bind(content, email)
+          .bind(content, email, now)
           .run();
 
         if (result.success) {
